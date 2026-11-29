@@ -33,11 +33,11 @@ func main() {
 		log.Fatal("DST_HOST must not be empty")
 	}
 
-	upstream, err := net.ResolveUDPAddr("udp4", net.JoinHostPort(dstHost, strconv.Itoa(dstPort)))
+	upstream, err := net.ResolveUDPAddr("udp", net.JoinHostPort(dstHost, strconv.Itoa(dstPort)))
 	if err != nil {
 		log.Fatalf("failed resolve upstream %q (%v)", dstHost, err)
 	}
-	listener, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: srcPort})
+	listener, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4zero, Port: srcPort})
 	if err != nil {
 		log.Fatalf("failed listen on UDP port %d (%v)", srcPort, err)
 	}
