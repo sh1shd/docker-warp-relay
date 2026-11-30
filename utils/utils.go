@@ -2,6 +2,7 @@ package utils
 
 import (
 	"fmt"
+	"math"
 	"net"
 	"os"
 	"strconv"
@@ -21,8 +22,8 @@ func Env(key, fallback string) string {
 func EnvPort(key, fallback string) (int, error) {
 	value := Env(key, fallback)
 	port, err := strconv.Atoi(value)
-	if err != nil || port < 1 || port > 65535 {
-		return 0, fmt.Errorf("%s must be an integer from 1 to 65535", key)
+	if err != nil || port < 1 || port > math.MaxUint16 {
+		return 0, fmt.Errorf("%s is invalid port", key)
 	}
 	return port, nil
 }

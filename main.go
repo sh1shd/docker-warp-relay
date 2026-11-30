@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"math"
 	"net"
 	"os"
 	"os/signal"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/sh1shd/docker-warp-relay/relay"
+	"github.com/sh1shd/docker-warp-relay/socks"
 	"github.com/sh1shd/docker-warp-relay/utils"
 )
 
@@ -37,19 +39,30 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed resolve upstream %q (%v)", dstHost, err)
 	}
+	var socksProxy *socks.Config
+	if rawProxy := strings.TrimSpace(os.Getenv("SOCKS_PROXY")); rawProxy != "" {
+		socksProxy, err = socks.ParseSocksProxy(rawProxy)
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
 	listener, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4zero, Port: srcPort})
 	if err != nil {
 		log.Fatalf("failed listen on UDP port %d (%v)", srcPort, err)
 	}
 
-	r := relay.New(listener, upstream)
+	r := relay.New(listener, upstream, socksProxy)
 	defer r.CloseAll()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	log.Printf("udp/%d => %s is set up", srcPort, upstream)
-	buf := make([]byte, 65535)
+	if socksProxy != nil {
+		log.Printf("udp/%d => %s via proxy is set up", srcPort, upstream)
+	} else {
+		log.Printf("udp/%d => %s via direct is set up", srcPort, upstream)
+	}
+	buf := make([]byte, math.MaxUint16)
 	for {
 		_ = listener.SetReadDeadline(time.Now().Add(time.Second))
 		n, client, err := listener.ReadFromUDP(buf)
