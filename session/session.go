@@ -9,13 +9,13 @@ import (
 const idleTimeout = 2 * time.Minute
 
 type Session struct {
-	conn   *net.UDPConn
+	conn   net.Conn
 	client *net.UDPAddr
 	mu     sync.Mutex
 	closed bool
 }
 
-func New(conn *net.UDPConn, client *net.UDPAddr) *Session {
+func New(conn net.Conn, client *net.UDPAddr) *Session {
 	return &Session{conn: conn, client: cloneUDPAddr(client)}
 }
 
@@ -41,7 +41,7 @@ func (s *Session) Close() {
 	}
 }
 
-func (s *Session) Conn() *net.UDPConn { return s.conn }
+func (s *Session) Conn() net.Conn { return s.conn }
 
 func (s *Session) ClientAddr() *net.UDPAddr { return cloneUDPAddr(s.client) }
 

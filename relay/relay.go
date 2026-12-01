@@ -3,25 +3,34 @@ package relay
 import (
 	"errors"
 	"log"
+	"math"
 	"net"
 	"sync"
 	"time"
 
 	"github.com/sh1shd/docker-warp-relay/session"
-	"github.com/sh1shd/docker-warp-relay/utils"
+	"github.com/sh1shd/docker-warp-relay/socks"
 )
 
 type Relay struct {
 	listener *net.UDPConn
 	upstream *net.UDPAddr
+	socks    *socks.Config
 	mu       sync.Mutex
 	sessions map[string]*session.Session
 }
 
-func New(listener *net.UDPConn, upstream *net.UDPAddr) *Relay {
+func New(listener *net.UDPConn, upstream *net.UDPAddr, socksConfig ...*socks.Config) *Relay {
+	var proxy *socks.Config
+
+	if len(socksConfig) > 0 {
+		proxy = socksConfig[0]
+	}
+
 	return &Relay{
 		listener: listener,
 		upstream: upstream,
+		socks:    proxy,
 		sessions: make(map[string]*session.Session),
 	}
 }
@@ -34,7 +43,13 @@ func (r *Relay) GetSession(client *net.UDPAddr) (*session.Session, error) {
 		return session, nil
 	}
 
-	conn, err := net.DialUDP("udp4", nil, r.upstream)
+	var conn net.Conn
+	var err error
+	if r.socks != nil {
+		conn, err = socks.DialUDP(r.socks, r.upstream)
+	} else {
+		conn, err = net.DialUDP("udp", nil, r.upstream)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +61,7 @@ func (r *Relay) GetSession(client *net.UDPAddr) (*session.Session, error) {
 
 func (r *Relay) readUpstream(key string, session *session.Session) {
 	defer session.Close()
-	buf := make([]byte, 65535)
+	buf := make([]byte, math.MaxUint16)
 	for {
 		n, err := session.Conn().Read(buf)
 		if err != nil {
@@ -87,5 +102,4 @@ func (r *Relay) CloseAll() {
 	for _, session := range sessions {
 		session.Close()
 	}
-	_ = utils.CloneUDPAddr
 }
