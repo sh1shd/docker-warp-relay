@@ -34,6 +34,10 @@ func main() {
 	if dstHost == "" {
 		log.Fatal("DST_HOST must not be empty")
 	}
+	bandwidthLimit, err := utils.EnvBandwidthLimit("BANDWIDTH_LIMIT")
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	upstream, err := net.ResolveUDPAddr("udp", net.JoinHostPort(dstHost, strconv.Itoa(dstPort)))
 	if err != nil {
@@ -51,7 +55,7 @@ func main() {
 		log.Fatalf("failed listen on UDP port %d (%v)", srcPort, err)
 	}
 
-	r := relay.New(listener, upstream, socksProxy)
+	r := relay.New(listener, upstream, bandwidthLimit, socksProxy)
 	defer r.CloseAll()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -62,6 +66,11 @@ func main() {
 	} else {
 		log.Printf("udp/%d => %s via direct is set up", srcPort, upstream)
 	}
+
+	if bandwidthLimit > 0 {
+		log.Printf("aggregate bandwidth limit: %.3g Mbps", bandwidthLimit*8/1_000_000)
+	}
+
 	buf := make([]byte, math.MaxUint16)
 	for {
 		_ = listener.SetReadDeadline(time.Now().Add(time.Second))
@@ -88,7 +97,10 @@ func main() {
 			log.Printf("failed open upstream session for %s (%v)", client, err)
 			continue
 		}
-		if err := session.Send(buf[:n]); err != nil {
+		if err := r.SendPacket(session, buf[:n]); err != nil {
+			if ctx.Err() != nil {
+				return
+			}
 			log.Printf("failed send packet for %s (%v)", client, err)
 			r.RemoveSession(client.String(), session)
 		}

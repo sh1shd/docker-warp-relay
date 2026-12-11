@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"context"
 	"errors"
 	"log"
 	"math"
@@ -16,23 +17,38 @@ type Relay struct {
 	listener *net.UDPConn
 	upstream *net.UDPAddr
 	socks    *socks.Config
+	ctx      context.Context
+	cancel   context.CancelFunc
+	limiter  *bandwidthLimiter
 	mu       sync.Mutex
 	sessions map[string]*session.Session
 }
 
-func New(listener *net.UDPConn, upstream *net.UDPAddr, socksConfig ...*socks.Config) *Relay {
+func New(listener *net.UDPConn, upstream *net.UDPAddr, bytesPerSecond float64, socksConfig ...*socks.Config) *Relay {
 	var proxy *socks.Config
 
 	if len(socksConfig) > 0 {
 		proxy = socksConfig[0]
 	}
+	ctx, cancel := context.WithCancel(context.Background())
 
 	return &Relay{
 		listener: listener,
 		upstream: upstream,
 		socks:    proxy,
+		ctx:      ctx,
+		cancel:   cancel,
+		limiter:  newBandwidthLimiter(bytesPerSecond),
 		sessions: make(map[string]*session.Session),
 	}
+}
+
+// SendPacket applies the shared bandwidth limit before sending a client packet upstream.
+func (r *Relay) SendPacket(session *session.Session, packet []byte) error {
+	if err := r.limiter.Wait(r.ctx, len(packet)); err != nil {
+		return err
+	}
+	return session.Send(packet)
 }
 
 func (r *Relay) GetSession(client *net.UDPAddr) (*session.Session, error) {
@@ -55,11 +71,11 @@ func (r *Relay) GetSession(client *net.UDPAddr) (*session.Session, error) {
 	}
 	session := session.New(conn, client)
 	r.sessions[key] = session
-	go r.readUpstream(key, session)
+	go r.ReadUpstream(key, session)
 	return session, nil
 }
 
-func (r *Relay) readUpstream(key string, session *session.Session) {
+func (r *Relay) ReadUpstream(key string, session *session.Session) {
 	defer session.Close()
 	buf := make([]byte, math.MaxUint16)
 	for {
@@ -75,6 +91,9 @@ func (r *Relay) readUpstream(key string, session *session.Session) {
 			return
 		}
 		_ = session.Conn().SetReadDeadline(time.Now().Add(2 * time.Minute))
+		if err := r.limiter.Wait(r.ctx, n); err != nil {
+			return
+		}
 		if _, err := r.listener.WriteToUDP(buf[:n], session.ClientAddr()); err != nil {
 			log.Printf("failed send response to %s (%v)", session.ClientAddr(), err)
 		}
@@ -91,6 +110,7 @@ func (r *Relay) RemoveSession(key string, session *session.Session) {
 }
 
 func (r *Relay) CloseAll() {
+	r.cancel()
 	_ = r.listener.Close()
 	r.mu.Lock()
 	sessions := make([]*session.Session, 0, len(r.sessions))
