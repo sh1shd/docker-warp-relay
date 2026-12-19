@@ -22,22 +22,18 @@ func main() {
 	log.SetFlags(0)
 	log.SetPrefix("[docker-warp-relay] ")
 
-	srcPort, err := utils.EnvPort("SRC_PORT", "4500")
+	port, err := utils.EnvPort("PORT", "4500")
 	if err != nil {
 		log.Fatal(err)
 	}
-	dstPort, err := utils.EnvPort("DST_PORT", "4500")
-	if err != nil {
-		log.Fatal(err)
-	}
-	dstHost := strings.TrimSpace(utils.Env("DST_HOST", "engage.cloudflareclient.com"))
-	if dstHost == "" {
-		log.Fatal("DST_HOST must not be empty")
+	host := strings.TrimSpace(utils.Env("HOST", "engage.cloudflareclient.com"))
+	if host == "" {
+		log.Fatal("HOST must not be empty")
 	}
 
-	upstream, err := net.ResolveUDPAddr("udp", net.JoinHostPort(dstHost, strconv.Itoa(dstPort)))
+	upstream, err := net.ResolveUDPAddr("udp", net.JoinHostPort(host, strconv.Itoa(port)))
 	if err != nil {
-		log.Fatalf("failed resolve upstream %q (%v)", dstHost, err)
+		log.Fatalf("failed resolve upstream %q (%v)", host, err)
 	}
 	var socksProxy *socks.Config
 	if rawProxy := strings.TrimSpace(os.Getenv("SOCKS_PROXY")); rawProxy != "" {
@@ -46,9 +42,9 @@ func main() {
 			log.Fatal(err)
 		}
 	}
-	listener, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4zero, Port: srcPort})
+	listener, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4zero, Port: port})
 	if err != nil {
-		log.Fatalf("failed listen on UDP port %d (%v)", srcPort, err)
+		log.Fatalf("failed listen on UDP port %d (%v)", port, err)
 	}
 
 	r := relay.New(listener, upstream, socksProxy)
@@ -58,9 +54,9 @@ func main() {
 	defer stop()
 
 	if socksProxy != nil {
-		log.Printf("udp/%d => %s via proxy is set up", srcPort, upstream)
+		log.Printf("udp/%d => %s via proxy is set up", port, upstream)
 	} else {
-		log.Printf("udp/%d => %s via direct is set up", srcPort, upstream)
+		log.Printf("udp/%d => %s via direct is set up", port, upstream)
 	}
 	buf := make([]byte, math.MaxUint16)
 	for {

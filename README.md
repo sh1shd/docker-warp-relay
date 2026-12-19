@@ -12,8 +12,7 @@ services:
     ports:
       - "4500:4500/udp"
     # environment:
-      # SRC_PORT: "4500"
-      # DST_HOST: engage.cloudflareclient.com
-      # DST_PORT: "4500"
+      # PORT: 4500
+      # HOST: engage.cloudflareclient.com
       # SOCKS_PROXY: socks5://proxy.example.com:1080
 ```
