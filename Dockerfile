@@ -6,7 +6,7 @@ COPY . .
 
 ARG TARGETOS
 ARG TARGETARCH
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /out/udp-relay .
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /out/warp-relay ./cmd/relay
 
 FROM debian:12-slim
 
@@ -15,7 +15,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --no-create-home --uid 10001 relay
 
-COPY --from=builder /out/udp-relay /usr/local/bin/udp-relay
+COPY --from=builder /out/warp-relay /usr/local/bin/warp-relay
 
 USER relay
-ENTRYPOINT ["/usr/local/bin/udp-relay"]
+ENTRYPOINT ["/usr/local/bin/warp-relay"]

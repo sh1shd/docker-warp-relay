@@ -1,16 +1,11 @@
-package utils
+package config
 
 import (
 	"fmt"
 	"math"
-	"net"
 	"os"
 	"strconv"
 )
-
-func CloneUDPAddr(addr *net.UDPAddr) *net.UDPAddr {
-	return &net.UDPAddr{IP: append(net.IP(nil), addr.IP...), Port: addr.Port, Zone: addr.Zone}
-}
 
 func Env(key, fallback string) string {
 	if value, ok := os.LookupEnv(key); ok {
