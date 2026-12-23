@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sh1shd/docker-warp-relay/session"
-	"github.com/sh1shd/docker-warp-relay/socks"
+	"github.com/sh1shd/docker-warp-relay/internal/session"
+	"github.com/sh1shd/docker-warp-relay/internal/socks"
 )
 
 type Relay struct {

@@ -13,20 +13,20 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/sh1shd/docker-warp-relay/relay"
-	"github.com/sh1shd/docker-warp-relay/socks"
-	"github.com/sh1shd/docker-warp-relay/utils"
+	"github.com/sh1shd/docker-warp-relay/internal/config"
+	"github.com/sh1shd/docker-warp-relay/internal/relay"
+	"github.com/sh1shd/docker-warp-relay/internal/socks"
 )
 
 func main() {
 	log.SetFlags(0)
 	log.SetPrefix("[docker-warp-relay] ")
 
-	port, err := utils.EnvPort("PORT", "4500")
+	port, err := config.EnvPort("PORT", "4500")
 	if err != nil {
 		log.Fatal(err)
 	}
-	host := strings.TrimSpace(utils.Env("HOST", "engage.cloudflareclient.com"))
+	host := strings.TrimSpace(config.Env("HOST", "engage.cloudflareclient.com"))
 	if host == "" {
 		log.Fatal("HOST must not be empty")
 	}
