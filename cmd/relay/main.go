@@ -42,7 +42,7 @@ func main() {
 			log.Fatal(err)
 		}
 	}
-	listener, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4zero, Port: port})
+	listener, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv6zero, Port: port})
 	if err != nil {
 		log.Fatalf("failed listen on UDP port %d (%v)", port, err)
 	}
