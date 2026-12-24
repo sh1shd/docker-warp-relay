@@ -14,7 +14,7 @@ import (
 
 const (
 	socksTcpTimeout = 10
-	socksUdpTimeout = 120
+	socksUdpTimeout = 0
 )
 
 // Config contains the endpoint and optional credentials for a SOCKS5 proxy.
