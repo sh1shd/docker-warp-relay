@@ -1,0 +1,14 @@
+.git
+.github
+.vscode
+.idea
+
+*.md
+.gitignore
+
+coverage*
+*.test
+*.out
+
+bin/
+dist/
