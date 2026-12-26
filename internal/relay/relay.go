@@ -37,11 +37,13 @@ func New(listener *net.UDPConn, upstream *net.UDPAddr, socksConfig ...*socks.Con
 
 func (r *Relay) GetSession(client *net.UDPAddr) (*session.Session, error) {
 	key := client.String()
+
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	if session := r.sessions[key]; session != nil {
+		r.mu.Unlock()
 		return session, nil
 	}
+	r.mu.Unlock()
 
 	var conn net.Conn
 	var err error
@@ -53,10 +55,19 @@ func (r *Relay) GetSession(client *net.UDPAddr) (*session.Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	session := session.New(conn, client)
-	r.sessions[key] = session
-	go r.readUpstream(key, session)
-	return session, nil
+	newSession := session.New(conn, client)
+
+	r.mu.Lock()
+	if existing := r.sessions[key]; existing != nil {
+		r.mu.Unlock()
+		_ = conn.Close()
+		return existing, nil
+	}
+	r.sessions[key] = newSession
+	r.mu.Unlock()
+
+	go r.readUpstream(key, newSession)
+	return newSession, nil
 }
 
 func (r *Relay) readUpstream(key string, session *session.Session) {
