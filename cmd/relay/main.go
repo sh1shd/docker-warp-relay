@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/sh1shd/docker-warp-relay/internal/config"
 	"github.com/sh1shd/docker-warp-relay/internal/relay"
@@ -52,6 +51,10 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go func() {
+		<-ctx.Done()
+		_ = listener.Close()
+	}()
 
 	if socksProxy != nil {
 		log.Printf("udp/%d => %s via proxy is set up", port, upstream)
@@ -60,19 +63,13 @@ func main() {
 	}
 	buf := make([]byte, math.MaxUint16)
 	for {
-		_ = listener.SetReadDeadline(time.Now().Add(time.Second))
 		n, client, err := listener.ReadFromUDP(buf)
 		if err != nil {
-			if ne, ok := err.(net.Error); ok && ne.Timeout() {
-				select {
-				case <-ctx.Done():
-					log.Print("stopping")
-					return
-				default:
-					continue
-				}
+			if ctx.Err() != nil {
+				log.Print("stopping")
+				return
 			}
-			if ctx.Err() != nil || errors.Is(err, net.ErrClosed) {
+			if errors.Is(err, net.ErrClosed) {
 				return
 			}
 			log.Printf("failed receive client packet (%v)", err)
