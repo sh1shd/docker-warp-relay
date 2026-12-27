@@ -46,7 +46,7 @@ func ParseSocksProxy(raw string) (*Config, error) {
 		return nil, errors.New("SOCKS_PROXY port is invalid")
 	}
 
-	config := &Config{address: net.JoinHostPort(proxyURL.Hostname(), port)}
+	config := &Config{address: net.JoinHostPort(proxyURL.Hostname(), strconv.Itoa(portNumber))}
 	if proxyURL.User != nil {
 		config.username = proxyURL.User.Username()
 		config.password, _ = proxyURL.User.Password()
