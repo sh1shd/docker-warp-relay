@@ -71,10 +71,6 @@ func (r *Relay) GetSession(client *net.UDPAddr) (*session.Session, error) {
 }
 
 func (r *Relay) readUpstream(key string, session *session.Session) {
-	// Remove the session from the map on every exit path (idle timeout,
-	// read error, explicit close). Otherwise a closed session stays in the
-	// map and the next packet from this client is dropped instead of
-	// dialing a new upstream connection.
 	defer r.RemoveSession(key, session)
 
 	buf := make([]byte, math.MaxUint16)
