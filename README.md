@@ -1,5 +1,8 @@
 # docker-warp-relay
 
+> [!NOTE]
+> This project was written using AI
+
 A Cloudflare WARP relay running in a Docker container.
 
 ## Usage (Docker Compose)
