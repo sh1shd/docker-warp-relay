@@ -14,8 +14,18 @@ import (
 
 	"github.com/sh1shd/docker-warp-relay/internal/config"
 	"github.com/sh1shd/docker-warp-relay/internal/relay"
+	"github.com/sh1shd/docker-warp-relay/internal/session"
 	"github.com/sh1shd/docker-warp-relay/internal/socks"
 )
+
+func listenUDP(port int) (*net.UDPConn, error) {
+	listener, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv6zero, Port: port})
+	if err == nil {
+		return listener, nil
+	}
+	log.Printf("failed listen on IPv6 dual-stack UDP port %d (%v), falling back to 0.0.0.0", port, err)
+	return net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: port})
+}
 
 func main() {
 	log.SetFlags(0)
@@ -30,9 +40,10 @@ func main() {
 		log.Fatal("HOST must not be empty")
 	}
 
-	upstream, err := net.ResolveUDPAddr("udp", net.JoinHostPort(host, strconv.Itoa(port)))
+	upstreamTarget := net.JoinHostPort(host, strconv.Itoa(port))
+	upstream, err := net.ResolveUDPAddr("udp", upstreamTarget)
 	if err != nil {
-		log.Fatalf("failed resolve upstream %q (%v)", host, err)
+		log.Printf("failed initial resolve upstream %q (%v), will retry on demand", upstreamTarget, err)
 	}
 	var socksProxy *socks.Config
 	if rawProxy := strings.TrimSpace(os.Getenv("SOCKS_PROXY")); rawProxy != "" {
@@ -41,12 +52,13 @@ func main() {
 			log.Fatal(err)
 		}
 	}
-	listener, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv6zero, Port: port})
+	listener, err := listenUDP(port)
 	if err != nil {
 		log.Fatalf("failed listen on UDP port %d (%v)", port, err)
 	}
 
 	r := relay.New(listener, upstream, socksProxy)
+	r.SetUpstreamTarget(upstreamTarget)
 	defer r.CloseAll()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -56,14 +68,18 @@ func main() {
 		_ = listener.Close()
 	}()
 
+	displayUpstream := upstreamTarget
+	if upstream != nil {
+		displayUpstream = upstream.String()
+	}
 	if socksProxy != nil {
-		log.Printf("udp/%d => %s via proxy is set up", port, upstream)
+		log.Printf("udp/%d => %s via proxy is set up", port, displayUpstream)
 	} else {
-		log.Printf("udp/%d => %s via direct is set up", port, upstream)
+		log.Printf("udp/%d => %s via direct is set up", port, displayUpstream)
 	}
 	buf := make([]byte, math.MaxUint16)
 	for {
-		n, client, err := listener.ReadFromUDP(buf)
+		n, client, err := listener.ReadFromUDPAddrPort(buf)
 		if err != nil {
 			if ctx.Err() != nil {
 				log.Print("stopping")
@@ -76,14 +92,15 @@ func main() {
 			continue
 		}
 
-		session, err := r.GetSession(client)
+		client = session.NormalizeAddrPort(client)
+		sess, err := r.GetSession(client)
 		if err != nil {
 			log.Printf("failed open upstream session for %s (%v)", client, err)
 			continue
 		}
-		if err := session.Send(buf[:n]); err != nil {
+		if err := sess.Send(buf[:n]); err != nil {
 			log.Printf("failed send packet for %s (%v)", client, err)
-			r.RemoveSession(client.String(), session)
+			r.RemoveSession(client, sess)
 		}
 	}
 }
