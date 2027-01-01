@@ -178,9 +178,9 @@ func (r *Relay) GetSession(client netip.AddrPort) (*session.Session, error) {
 		return existing, nil
 	}
 	r.sessions[key] = newSession
+	r.wg.Add(1)
 	r.mu.Unlock()
 
-	r.wg.Add(1)
 	go r.readUpstream(key, newSession)
 	return newSession, nil
 }
@@ -190,7 +190,7 @@ func (r *Relay) dialUpstream(upstream *net.UDPAddr) (net.Conn, error) {
 		return socks.DialUDP(r.socks, upstream)
 	}
 	conn, err := net.DialUDP("udp", nil, upstream)
-		if err != nil {
+	if err != nil {
 		return nil, err
 	}
 	TuneUDPConn(conn)
@@ -226,7 +226,8 @@ func (r *Relay) readUpstream(key netip.AddrPort, sess *session.Session) {
 		sess.RefreshDeadline()
 		if _, err := r.listener.WriteToUDPAddrPort(buf[:n], client); err != nil {
 			if errors.Is(err, net.ErrClosed) {
-				return			}
+				return
+			}
 			log.Printf("failed send response to %s (%v)", client, err)
 		}
 	}
@@ -272,7 +273,7 @@ func (r *Relay) RemoveSession(key netip.AddrPort, sess *session.Session) {
 }
 
 func (r *Relay) CloseAll() {
-		r.stopOnce.Do(func() {
+	r.stopOnce.Do(func() {
 		close(r.stopCh)
 	})
 	_ = r.listener.Close()

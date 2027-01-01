@@ -60,13 +60,15 @@ func main() {
 
 	r := relay.New(listener, upstream, socksProxy)
 	r.SetUpstreamTarget(upstreamTarget)
-	defer r.CloseAll()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go func() {
-		<-ctx.Done()
+	stopListener := context.AfterFunc(ctx, func() {
 		_ = listener.Close()
+	})
+	defer func() {
+		stopListener()
+		r.CloseAll()
 	}()
 
 	displayUpstream := upstreamTarget
@@ -96,10 +98,18 @@ func main() {
 		client = session.NormalizeAddrPort(client)
 		sess, err := r.GetSession(client)
 		if err != nil {
+			if ctx.Err() != nil || errors.Is(err, net.ErrClosed) {
+				log.Print("stopping")
+				return
+			}
 			log.Printf("failed open upstream session for %s (%v)", client, err)
 			continue
 		}
 		if err := sess.Send(buf[:n]); err != nil {
+			if ctx.Err() != nil || errors.Is(err, net.ErrClosed) {
+				log.Print("stopping")
+				return
+			}
 			log.Printf("failed send packet for %s (%v)", client, err)
 			r.RemoveSession(client, sess)
 		}
