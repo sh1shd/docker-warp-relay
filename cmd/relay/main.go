@@ -22,9 +22,10 @@ func listenUDP(port int) (*net.UDPConn, error) {
 	listener, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv6zero, Port: port})
 	if err == nil {
 		return listener, nil
+	} else {
+		log.Printf("failed listen on IPv6 dual-stack UDP port %d (%v), falling back to 0.0.0.0", port, err)
+		return net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: port})
 	}
-	log.Printf("failed listen on IPv6 dual-stack UDP port %d (%v), falling back to 0.0.0.0", port, err)
-	return net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: port})
 }
 
 func main() {

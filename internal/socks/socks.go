@@ -17,14 +17,12 @@ const (
 	socksUdpTimeout = 0
 )
 
-// Config contains the endpoint and optional credentials for a SOCKS5 proxy.
 type Config struct {
 	address  string
 	username string
 	password string
 }
 
-// ParseSocksProxy parses a socks5://[user:password@]host:port URL.
 func ParseSocksProxy(raw string) (*Config, error) {
 	proxyURL, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
@@ -57,8 +55,6 @@ func ParseSocksProxy(raw string) (*Config, error) {
 	return config, nil
 }
 
-// DialUDP establishes a SOCKS5 UDP association and returns a packet connection
-// that sends to and receives from destination.
 func DialUDP(config *Config, destination *net.UDPAddr) (net.Conn, error) {
 	if config == nil {
 		return nil, errors.New("SOCKS proxy config is nil")

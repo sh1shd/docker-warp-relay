@@ -15,8 +15,6 @@ import (
 )
 
 const (
-	// packetBufferSize fits standard WireGuard/WARP datagrams (including IPv6
-	// SOCKS5 UDP headers) while reducing memory per active session by 32x.
 	packetBufferSize        = 2048
 	udpSocketBufferSize     = 4 * 1024 * 1024
 	upstreamResolveInterval = time.Minute
@@ -82,17 +80,12 @@ func New(listener *net.UDPConn, upstream *net.UDPAddr, socksConfig ...*socks.Con
 	return r
 }
 
-// SetUpstreamTarget configures a host:port string that will be re-resolved
-// periodically so DNS changes for the upstream endpoint are picked up without restart.
 func (r *Relay) SetUpstreamTarget(addr string) {
 	r.upstreamMu.Lock()
 	r.upstreamAddr = addr
 	r.upstreamMu.Unlock()
 }
 
-// TuneUDPConn attempts to raise kernel UDP receive and send buffers to reduce
-// packet drops during traffic bursts. Errors are ignored because unprivileged
-// containers may cap SO_RCVBUF/SO_SNDBUF below the requested size.
 func TuneUDPConn(conn *net.UDPConn) {
 	if conn == nil {
 		return
@@ -161,7 +154,6 @@ func (r *Relay) GetSession(client netip.AddrPort) (*session.Session, error) {
 
 	conn, err := r.dialUpstream(upstream)
 	if err != nil {
-		// Retry once with a forced DNS re-resolution in case the cached IP became stale.
 		if refreshed, resErr := r.resolveUpstream(true); resErr == nil && (!refreshed.IP.Equal(upstream.IP) || refreshed.Port != upstream.Port || refreshed.Zone != upstream.Zone) {
 			conn, err = r.dialUpstream(refreshed)
 		}

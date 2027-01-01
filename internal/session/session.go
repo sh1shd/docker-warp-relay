@@ -9,9 +9,7 @@ import (
 )
 
 const (
-	// IdleTimeout is how long a session can stay inactive before it expires.
 	IdleTimeout = 2 * time.Minute
-	// deadlineRefreshInterval limits SetReadDeadline syscalls on hot paths.
 	deadlineRefreshInterval = IdleTimeout / 4
 )
 
@@ -36,8 +34,6 @@ func New(conn net.Conn, client netip.AddrPort) *Session {
 	return s
 }
 
-// NormalizeAddrPort unmaps IPv4-mapped IPv6 addresses so the same IPv4 client
-// always maps to a single canonical session key.
 func NormalizeAddrPort(addr netip.AddrPort) netip.AddrPort {
 	if !addr.IsValid() {
 		return addr
