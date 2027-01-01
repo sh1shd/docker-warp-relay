@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	IdleTimeout = 2 * time.Minute
+	IdleTimeout             = 2 * time.Minute
 	deadlineRefreshInterval = IdleTimeout / 4
 )
 
@@ -44,7 +44,7 @@ func NormalizeAddrPort(addr netip.AddrPort) netip.AddrPort {
 	return addr
 }
 
-func (s *Session) Touch() {
+func (s *Session) RefreshDeadline() {
 	now := time.Now().UnixNano()
 	s.lastActive.Store(now)
 
@@ -67,7 +67,7 @@ func (s *Session) Send(packet []byte) error {
 	_, err := s.conn.Write(packet)
 	s.mu.Unlock()
 	if err == nil {
-		s.Touch()
+		s.RefreshDeadline()
 	}
 	return err
 }

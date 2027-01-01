@@ -190,7 +190,7 @@ func (r *Relay) dialUpstream(upstream *net.UDPAddr) (net.Conn, error) {
 		return socks.DialUDP(r.socks, upstream)
 	}
 	conn, err := net.DialUDP("udp", nil, upstream)
-	if err != nil {
+		if err != nil {
 		return nil, err
 	}
 	TuneUDPConn(conn)
@@ -223,11 +223,10 @@ func (r *Relay) readUpstream(key netip.AddrPort, sess *session.Session) {
 			}
 			return
 		}
-		sess.Touch()
+		sess.RefreshDeadline()
 		if _, err := r.listener.WriteToUDPAddrPort(buf[:n], client); err != nil {
 			if errors.Is(err, net.ErrClosed) {
-				return
-			}
+				return			}
 			log.Printf("failed send response to %s (%v)", client, err)
 		}
 	}
