@@ -63,7 +63,6 @@ func (s *Session) LastActive() time.Time {
 }
 
 func (s *Session) Send(packet []byte) error {
-	
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -78,7 +77,7 @@ func (s *Session) Send(packet []byte) error {
 }
 
 func (s *Session) Close() {
-		s.mu.Lock()
+	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.closed {
 		s.closed = true
